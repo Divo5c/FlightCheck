@@ -1,0 +1,19 @@
+[project]
+name = "flightcheck"
+version = "1.0.0"
+description = "RC-Pilot Checklisten und Flugprotokoll App"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pyqt6>=6.6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-qt>=4.2.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"

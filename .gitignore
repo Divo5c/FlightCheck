@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Test and cache files
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+# Build output
+build/
+dist/
+*.egg-info/
+
+# Local database
+*.db
+*.sqlite
+*.sqlite3
+
+# Local AI/editor configuration
+.claude/
+.codex/
+
+# IDE
+.vscode/
+.idea/
+
+# Windows
+Thumbs.db
