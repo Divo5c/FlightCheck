@@ -1,210 +1,291 @@
 # FlightCheck
 
-**FlightCheck** ist eine lokale Desktop-App für RC-Piloten zur Verwaltung von Flugzeugprofilen, Checklisten und Flugprotokollen.
+A local desktop application for RC pilots to manage aircraft profiles, pre-flight checklists, flight logs, and flight statistics.
 
-![FlightCheck Screenshot](docs/screenshot.png)
+FlightCheck is built with Python, PyQt6, and SQLite. All data is stored locally on your computer — no cloud account, API key, or online connection is required.
 
-## Funktionen
+![FlightCheck screenshot](docs/screenshot.png)
 
-- ✈️ **Flugzeugprofile** erstellen, bearbeiten und löschen
-- 📋 **Individuelle Checklisten** pro Flugzeug mit Kategorien und Sortierung
-- ⚠️ **Pflichtpunkte** - Flugstart nur möglich wenn alle Pflichtpunkte abgehakt sind
-- 📝 **Flugprotokolle** mit Datum, Flugzeit, Ort, Wetter, Akku und Notizen
-- 📊 **Statistiken** - Gesamtflüge, Gesamtflugzeit, pro Flugzeug, letzte Flüge
-- 💾 **Lokale SQLite-Datenbank** - Keine Cloud, keine API-Keys, volle Datensouveränität
-- 🌙 **Dunkelmodus** für angenehmes Arbeiten
-- 📤 **Import/Export** der Datenbank für Backups
+## Features
 
-## Anforderungen
+- Create, edit, and delete aircraft profiles
+- Create individual checklists for each aircraft
+- Organize checklist items by category and order
+- Mark checklist items as required
+- Prevent flight start until all required items are completed
+- Record flight date, duration, location, weather, battery, and notes
+- View total flights, total flight time, and average flight duration
+- View statistics for individual aircraft
+- Review recent flights
+- Store all data locally in SQLite
+- Import and export the database for backups
+- Light and dark mode
+- Keyboard shortcuts
+- Modular architecture with automated tests
 
-- Python 3.13+
+## Requirements
+
+- Python 3.13 or newer
+- Windows, Linux, or macOS
 - PyQt6
 
 ## Installation
 
-### 1. Repository klonen
+### Clone the repository
 
 ```bash
-git clone <repository-url>
-cd flightcheck
+git clone https://github.com/Divo5c/FlightCheck.git
+cd FlightCheck
 ```
 
-### 2. Virtuelle Umgebung erstellen (empfohlen)
+### Install uv
 
-```bash
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# Linux/macOS:
-source .venv/bin/activate
+FlightCheck uses [uv](https://docs.astral.sh/uv/) for dependency and environment management.
+
+On Windows, uv can be installed with:
+
+```powershell
+winget install --id=astral-sh.uv -e
 ```
 
-### 3. Abhängigkeiten installieren
+### Install dependencies
 
 ```bash
-pip install -e ".[dev]"
+uv sync
 ```
 
-Oder nur für die App:
+This creates or updates the project virtual environment and installs the dependencies defined in `pyproject.toml`.
+
+## Running FlightCheck
+
+Start the application with:
 
 ```bash
-pip install -e .
+uv run python flightcheck/main.py
 ```
 
-## Starten
+If you prefer to activate the virtual environment manually on Windows:
 
-```bash
-python -m flightcheck
-```
-
-Oder direkt:
-
-```bash
+```powershell
+.venv\Scripts\Activate.ps1
 python flightcheck/main.py
 ```
 
-## Entwicklung
+## Running Tests
 
-### Tests ausführen
-
-```bash
-# Alle Tests
-pytest
-
-# Mit Coverage
-pytest --cov=flightcheck
-
-# Spezifische Test-Datei
-pytest flightcheck/tests/test_database.py -v
-```
-
-### Code-Qualität
+Run the complete test suite:
 
 ```bash
-# Linting (falls ruff installiert)
-ruff check flightcheck/
-
-# Formatierung
-ruff format flightcheck/
+uv run pytest flightcheck/tests/ -v
 ```
 
-## Projektstruktur
+Run a specific test file:
 
+```bash
+uv run pytest flightcheck/tests/test_database.py -v
 ```
-flightcheck/
-├── main.py                 # Einstiegspunkt
-├── config.py               # Konfiguration
-├── database/
-│   ├── __init__.py
-│   ├── models.py           # Dataclasses (Aircraft, ChecklistItem, Flight, ChecklistResult)
-│   ├── repository.py       # CRUD-Operationen & Statistiken
-│   └── schema.sql          # SQL-Schema
-├── logic/
-│   ├── __init__.py
-│   ├── checklist_validator.py  # Validierung der Checklisten
-│   └── flight_statistics.py    # Flugzeit-Statistiken
-├── ui/
-│   ├── __init__.py
-│   ├── main_window.py      # Hauptfenster
-│   ├── aircraft_dialog.py  # Dialog für Flugzeugprofile
-│   ├── checklist_dialog.py # Dialog für Checklisten-Verwaltung
-│   ├── flight_dialog.py    # Dialog für Flugprotokoll (Pre-Flight + Post-Flight)
-│   ├── styles.py           # QSS Styles (Light/Dark)
-│   └── widgets/
+
+The test suite covers:
+
+- Database CRUD operations
+- Aircraft and checklist management
+- Cascade deletion
+- Required checklist validation
+- Flight statistics
+- Flight duration calculations
+
+## Building the Windows Executable
+
+Install PyInstaller as a development dependency:
+
+```bash
+uv add --dev pyinstaller
+uv sync
+```
+
+Build a standalone Windows executable:
+
+```powershell
+uv run pyinstaller `
+  --clean `
+  --noconfirm `
+  --onefile `
+  --windowed `
+  --name FlightCheck `
+  --add-data "flightcheck\database\schema.sql;flightcheck\database" `
+  flightcheck\main.py
+```
+
+The executable will be created at:
+
+```text
+dist/FlightCheck.exe
+```
+
+Run the executable with:
+
+```powershell
+.\dist\FlightCheck.exe
+```
+
+## Project Structure
+
+```text
+FlightCheck/
+├── flightcheck/
+│   ├── main.py
+│   ├── database/
+│   │   ├── __init__.py
+│   │   ├── models.py
+│   │   ├── repository.py
+│   │   └── schema.sql
+│   ├── logic/
+│   │   ├── __init__.py
+│   │   ├── checklist_validator.py
+│   │   └── flight_statistics.py
+│   ├── ui/
+│   │   ├── __init__.py
+│   │   ├── main_window.py
+│   │   ├── aircraft_dialog.py
+│   │   ├── checklist_dialog.py
+│   │   ├── flight_dialog.py
+│   │   ├── styles.py
+│   │   └── widgets/
+│   │       ├── __init__.py
+│   │       ├── aircraft_list.py
+│   │       ├── checklist_widget.py
+│   │       └── statistics_widget.py
+│   └── tests/
 │       ├── __init__.py
-│       ├── aircraft_list.py      # Flugzeugliste links
-│       ├── checklist_widget.py   # Checklisten-Anzeige
-│       └── statistics_widget.py  # Statistik-Tab
-└── tests/
-    ├── __init__.py
-    ├── test_database.py
-    ├── test_checklist_validator.py
-    └── test_flight_statistics.py
+│       ├── test_database.py
+│       ├── test_checklist_validator.py
+│       └── test_flight_statistics.py
+├── ARCHITECTURE.md
+├── README.md
+├── pyproject.toml
+├── uv.lock
+└── .gitignore
 ```
 
-## Datenbank
+## Local Database
 
-Die SQLite-Datenbank wird automatisch im Benutzerverzeichnis erstellt:
+FlightCheck automatically creates a SQLite database in the user's home directory.
 
-- **Windows**: `%USERPROFILE%\.flightcheck\flightcheck.db`
-- **Linux/macOS**: `~/.flightcheck/flightcheck.db`
+### Windows
 
-### Schema
+```text
+%USERPROFILE%\.flightcheck\flightcheck.db
+```
 
-- **aircraft** - Flugzeugprofile (Name, Typ, Gewicht, Akku, Notizen)
-- **checklist_items** - Checklistenpunkte pro Flugzeug (Titel, Beschreibung, Pflicht, Kategorie, Reihenfolge)
-- **flights** - Flugprotokolle (Datum, Zeit, Ort, Wetter, Akku, Notizen)
-- **checklist_results** - Abgehakte Punkte pro Flug
+### Linux and macOS
 
-## Nutzung
+```text
+~/.flightcheck/flightcheck.db
+```
 
-### 1. Flugzeug anlegen
+The database contains:
 
-- Klicke auf **"Neues Flugzeug"** (Toolbar, Menü oder `Ctrl+N`)
-- Name ist Pflichtfeld, Typ, Gewicht, Akku und Notizen sind optional
+- `aircraft` — aircraft profiles
+- `checklist_items` — checklist items for each aircraft
+- `flights` — flight records
+- `checklist_results` — completed checklist items for each flight
 
-### 2. Checkliste verwalten
+## Usage
 
-- Wähle ein Flugzeug in der Liste aus
-- Klicke auf **"Checkliste verwalten"** (Toolbar, Menü oder `Ctrl+L`)
-- Füge Punkte hinzu: Titel, Beschreibung, Kategorie, **Pflichtpunkt-Markierung**, Reihenfolge
-- Per Drag-and-Drop Reihenfolge ändern
+### Create an aircraft profile
 
-### 3. Flug durchführen
+1. Click **New Aircraft**.
+2. Enter the aircraft name.
+3. Optionally add the aircraft type, weight, battery, and notes.
+4. Save the profile.
 
-- Wähle Flugzeug aus
-- Klicke **"Neuer Flug"** (Toolbar, Menü oder `Ctrl+F`)
-- **Tab "Pre-Flight"**: Alle Checklistenpunkte abhaken
-  - ⚠️ **Pflichtpunkte** (rot markiert) **müssen** alle abgehakt sein
-  - Button "Flug starten" wird erst aktiv wenn alle Pflichtpunkte ✓
-- **Tab "Flugdaten"**: Nach dem Flug Zeit, Ort, Wetter, Akku, Notizen eintragen
-- Mit **OK** speichern
+### Manage checklists
 
-### 4. Statistiken ansehen
+1. Select an aircraft.
+2. Click **Manage Checklist**.
+3. Add checklist items with a title, description, category, and order.
+4. Mark important items as required.
+5. Reorder items using drag and drop.
 
-- Tab **"Statistik"** zeigt:
-  - Gesamtflüge, Gesamtflugzeit, Durchschnitt
-  - Pro Flugzeug: Anzahl Flüge, Gesamtzeit, Ø Zeit
-  - Letzte 20 Flüge mit Details
+### Start a flight
 
-## Tastenkürzel
+1. Select an aircraft.
+2. Click **New Flight**.
+3. Complete the pre-flight checklist.
+4. All required items must be completed before the flight can be started.
+5. Enter the flight duration, location, weather, battery, and notes.
+6. Save the flight record.
 
-| Kürzel   | Aktion               |
-| -------- | -------------------- |
-| `Ctrl+N` | Neues Flugzeug       |
-| `Ctrl+F` | Neuer Flug           |
-| `Ctrl+L` | Checkliste verwalten |
-| `F5`     | Aktualisieren        |
-| `Ctrl+Q` | Beenden              |
+### View statistics
 
-## Dark Mode
+The statistics view provides:
 
-Menü **Ansicht → Dunkler Modus** oder Toolbar-Button.
+- Total number of flights
+- Total flight time
+- Average flight duration
+- Statistics per aircraft
+- Recent flight records
 
-## Backup & Restore
+## Keyboard Shortcuts
 
-- **Export**: Menü _Datei → Datenbank exportieren..._ → `.db` Datei speichern
-- **Import**: Menü _Datei → Datenbank importieren..._ → `.db` Datei wählen (überschreibt aktuelle DB!)
+| Shortcut | Action |
+|----------|--------|
+| `Ctrl+N` | Create a new aircraft |
+| `Ctrl+F` | Create a new flight |
+| `Ctrl+L` | Manage the checklist |
+| `F5` | Refresh the application |
+| `Ctrl+Q` | Exit FlightCheck |
 
-## Lizenz
+## Backup and Restore
 
-MIT License - Siehe [LICENSE](LICENSE)
+Use the application menu to export or import the local database:
 
-## Beitragen
+- **File → Export Database**
+- **File → Import Database**
 
-1. Fork das Repository
-2. Feature Branch erstellen (`git checkout -b feature/amazing-feature`)
-3. Committen (`git commit -m 'Add amazing feature'`)
-4. Pushen (`git push origin feature/amazing-feature`)
-5. Pull Request öffnen
+Importing a database replaces the current local database. Create a backup before importing another database.
 
-## Changelog
+## GitHub Releases
 
-### v1.0.0 (2024)
+Pre-built Windows releases are available on the [Releases page](https://github.com/Divo5c/FlightCheck/releases).
 
-- Erste Version
-- Flugzeugprofile, Checklisten, Flugprotokolle
-- Pflichtpunkt-Validierung
-- Statistiken
-- Dark Mode
-- Import/Export
+A release usually contains:
+
+- `FlightCheck.exe`
+- `FlightCheck-vX.Y.Z-windows.zip`
+
+## Development
+
+Contributions and improvements are welcome.
+
+1. Fork the repository.
+2. Create a feature branch:
+
+   ```bash
+   git checkout -b feature/my-feature
+   ```
+
+3. Make your changes.
+4. Run the tests:
+
+   ```bash
+   uv run pytest flightcheck/tests/ -v
+   ```
+
+5. Commit your changes:
+
+   ```bash
+   git commit -m "Add my feature"
+   ```
+
+6. Push the branch:
+
+   ```bash
+   git push origin feature/my-feature
+   ```
+
+7. Open a pull request.
+
+## License
+
+FlightCheck is released under the MIT License. See the [LICENSE](LICENSE) file for details.
