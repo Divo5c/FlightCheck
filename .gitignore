@@ -1,33 +1,54 @@
-# Python
+# Python cache and compiled files
 __pycache__/
 *.py[cod]
+*$py.class
 
 # Virtual environments
 .venv/
 venv/
+env/
+ENV/
 
-# Test and cache files
+# Test, coverage and type-checking cache
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .coverage
+.coverage.*
+htmlcov/
 
-# Build output
+# Build and packaging output
 build/
 dist/
 *.egg-info/
+.eggs/
 
-# Local database
+# Local databases and database backups
 *.db
 *.sqlite
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
 
-# Local AI/editor configuration
-.claude/
-.codex/
+# Environment files and secrets
+.env
+.env.*
+!.env.example
 
-# IDE
+# IDE configuration
 .vscode/
 .idea/
 
-# Windows
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+
+# Windows files
 Thumbs.db
+Desktop.ini
+
+# OS files
+.DS_Store

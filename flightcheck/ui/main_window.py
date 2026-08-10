@@ -1,9 +1,9 @@
 """Hauptfenster für FlightCheck"""
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QSettings
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QSplitter,
     QTabWidget, QMenuBar, QStatusBar, QMessageBox, QFileDialog,
-    QLabel, QPushButton, QToolBar
+    QLabel, QPushButton, QToolBar, QApplication
 )
 from PyQt6.QtGui import QAction, QIcon
 
@@ -12,6 +12,7 @@ from ..database.models import Aircraft
 from .widgets import AircraftListWidget, ChecklistWidget, StatisticsWidget
 from .aircraft_dialog import AircraftDialog
 from .flight_dialog import FlightDialog
+from flightcheck.i18n import tr, set_language, get_language, register_observer, unregister_observer
 
 
 class MainWindow(QMainWindow):
@@ -21,11 +22,13 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.repository = repository
         self.current_aircraft: Aircraft | None = None
+        self._dark_mode = self._load_dark_mode()
 
-        self.setWindowTitle("FlightCheck - RC Pilot Checklisten & Flugprotokoll")
+        self.setWindowTitle(tr("app.title"))
         self.setMinimumSize(1200, 800)
         self.resize(1400, 900)
 
+        self._apply_dark_mode_style(self._dark_mode)
         self._setup_ui()
         self._setup_menu()
         self._setup_toolbar()
@@ -35,6 +38,10 @@ class MainWindow(QMainWindow):
         self.aircraft_list.aircraft_selected.connect(self._on_aircraft_selected)
         self.aircraft_list.aircraft_changed.connect(self._on_aircraft_list_changed)
         self.checklist_widget.checklist_changed.connect(self._on_checklist_changed)
+
+        # Register for language changes
+        register_observer(self._retranslate_ui)
+        self._retranslate_ui()
 
     def _setup_ui(self):
         """Erstellt die Haupt-UI"""
@@ -58,7 +65,7 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(self.aircraft_list)
 
         # Neuer Flug Button
-        self.btn_new_flight = QPushButton("✈ Neuer Flug")
+        self.btn_new_flight = QPushButton(tr("btn.new_flight"))
         self.btn_new_flight.setMinimumHeight(48)
         self.btn_new_flight.setStyleSheet("""
             QPushButton {
@@ -92,11 +99,11 @@ class MainWindow(QMainWindow):
 
         # Tab 1: Checkliste
         self.checklist_widget = ChecklistWidget(self.repository)
-        self.tabs.addTab(self.checklist_widget, "✓ Checkliste")
+        self.tabs.addTab(self.checklist_widget, tr("tab.preflight"))
 
         # Tab 2: Statistik
         self.statistics_widget = StatisticsWidget(self.repository)
-        self.tabs.addTab(self.statistics_widget, "📊 Statistik")
+        self.tabs.addTab(self.statistics_widget, tr("tab.flight_data"))
 
         splitter.addWidget(right_widget)
 
@@ -110,103 +117,120 @@ class MainWindow(QMainWindow):
         menubar = self.menuBar()
 
         # Datei-Menü
-        file_menu = menubar.addMenu("&Datei")
+        self.file_menu = menubar.addMenu(tr("menu.file"))
 
-        act_new_aircraft = QAction("Neues Flugzeug", self)
-        act_new_aircraft.setShortcut("Ctrl+N")
-        act_new_aircraft.triggered.connect(self._on_new_aircraft)
-        file_menu.addAction(act_new_aircraft)
+        self.act_new_aircraft = QAction(tr("menu.new_aircraft"), self)
+        self.act_new_aircraft.setShortcut("Ctrl+N")
+        self.act_new_aircraft.triggered.connect(self._on_new_aircraft)
+        self.file_menu.addAction(self.act_new_aircraft)
 
-        act_new_flight = QAction("Neuer Flug", self)
-        act_new_flight.setShortcut("Ctrl+F")
-        act_new_flight.triggered.connect(self._on_new_flight)
-        file_menu.addAction(act_new_flight)
+        self.act_new_flight = QAction(tr("menu.new_flight"), self)
+        self.act_new_flight.setShortcut("Ctrl+F")
+        self.act_new_flight.triggered.connect(self._on_new_flight)
+        self.file_menu.addAction(self.act_new_flight)
 
-        file_menu.addSeparator()
+        self.file_menu.addSeparator()
 
-        act_export = QAction("Datenbank exportieren...", self)
-        act_export.triggered.connect(self._on_export_database)
-        file_menu.addAction(act_export)
+        self.act_export = QAction(tr("menu.export_db"), self)
+        self.act_export.triggered.connect(self._on_export_database)
+        self.file_menu.addAction(self.act_export)
 
-        act_import = QAction("Datenbank importieren...", self)
-        act_import.triggered.connect(self._on_import_database)
-        file_menu.addAction(act_import)
+        self.act_import = QAction(tr("menu.import_db"), self)
+        self.act_import.triggered.connect(self._on_import_database)
+        self.file_menu.addAction(self.act_import)
 
-        file_menu.addSeparator()
+        self.file_menu.addSeparator()
 
-        act_exit = QAction("Beenden", self)
-        act_exit.setShortcut("Ctrl+Q")
-        act_exit.triggered.connect(self.close)
-        file_menu.addAction(act_exit)
+        self.act_exit = QAction(tr("menu.exit"), self)
+        self.act_exit.setShortcut("Ctrl+Q")
+        self.act_exit.triggered.connect(self.close)
+        self.file_menu.addAction(self.act_exit)
 
         # Bearbeiten-Menü
-        edit_menu = menubar.addMenu("&Bearbeiten")
+        self.edit_menu = menubar.addMenu(tr("menu.edit"))
 
-        act_manage_checklist = QAction("Checkliste verwalten", self)
-        act_manage_checklist.setShortcut("Ctrl+L")
-        act_manage_checklist.triggered.connect(self._on_manage_checklist)
-        edit_menu.addAction(act_manage_checklist)
+        self.act_manage_checklist = QAction(tr("menu.manage_checklist"), self)
+        self.act_manage_checklist.setShortcut("Ctrl+L")
+        self.act_manage_checklist.triggered.connect(self._on_manage_checklist)
+        self.edit_menu.addAction(self.act_manage_checklist)
 
         # Ansicht-Menü
-        view_menu = menubar.addMenu("&Ansicht")
+        self.view_menu = menubar.addMenu(tr("menu.view"))
 
-        act_refresh = QAction("Aktualisieren", self)
-        act_refresh.setShortcut("F5")
-        act_refresh.triggered.connect(self._on_refresh)
-        view_menu.addAction(act_refresh)
+        self.act_refresh = QAction(tr("menu.refresh"), self)
+        self.act_refresh.setShortcut("F5")
+        self.act_refresh.triggered.connect(self._on_refresh)
+        self.view_menu.addAction(self.act_refresh)
 
-        view_menu.addSeparator()
+        self.view_menu.addSeparator()
 
-        self.act_dark_mode = QAction("Dunkler Modus", self)
+        self.act_dark_mode = QAction(tr("menu.dark_mode"), self)
         self.act_dark_mode.setCheckable(True)
         self.act_dark_mode.triggered.connect(self._on_toggle_dark_mode)
-        view_menu.addAction(self.act_dark_mode)
+        self.view_menu.addAction(self.act_dark_mode)
+
+        # Language submenu
+        self.lang_menu = self.view_menu.addMenu(tr("menu.language"))
+        self.lang_de = QAction(tr("lang.de"), self)
+        self.lang_de.setCheckable(True)
+        self.lang_en = QAction(tr("lang.en"), self)
+        self.lang_en.setCheckable(True)
+        # Action group semantics: manual
+        self.lang_de.triggered.connect(lambda: set_language("de"))
+        self.lang_en.triggered.connect(lambda: set_language("en"))
+        self.lang_menu.addAction(self.lang_de)
+        self.lang_menu.addAction(self.lang_en)
 
         # Hilfe-Menü
-        help_menu = menubar.addMenu("&Hilfe")
+        self.help_menu = menubar.addMenu(tr("menu.help"))
 
-        act_about = QAction("Über FlightCheck", self)
-        act_about.triggered.connect(self._on_about)
-        help_menu.addAction(act_about)
+        self.act_about = QAction(tr("menu.about"), self)
+        self.act_about.triggered.connect(self._on_about)
+        self.help_menu.addAction(self.act_about)
+
+        self.act_dark_mode.setChecked(self._dark_mode)
+
+        # Ensure language menu reflects current language
+        self._update_language_menu_checked()
 
     def _setup_toolbar(self):
         """Erstellt die Toolbar"""
-        toolbar = QToolBar("Haupt-Toolbar")
-        toolbar.setMovable(False)
-        self.addToolBar(toolbar)
+        self.toolbar = QToolBar(tr("toolbar.main"))
+        self.toolbar.setMovable(False)
+        self.addToolBar(self.toolbar)
 
         # Neues Flugzeug
-        act_new_aircraft = QAction("➕ Neues Flugzeug", self)
-        act_new_aircraft.triggered.connect(self._on_new_aircraft)
-        toolbar.addAction(act_new_aircraft)
+        self.toolbar_new_aircraft_action = QAction("➕ " + tr("menu.new_aircraft"), self)
+        self.toolbar_new_aircraft_action.triggered.connect(self._on_new_aircraft)
+        self.toolbar.addAction(self.toolbar_new_aircraft_action)
 
         # Neuer Flug
-        self.act_new_flight = QAction("✈ Neuer Flug", self)
-        self.act_new_flight.triggered.connect(self._on_new_flight)
-        self.act_new_flight.setEnabled(False)
-        toolbar.addAction(self.act_new_flight)
+        self.toolbar_new_flight_action = QAction(tr("btn.new_flight"), self)
+        self.toolbar_new_flight_action.triggered.connect(self._on_new_flight)
+        self.toolbar_new_flight_action.setEnabled(False)
+        self.toolbar.addAction(self.toolbar_new_flight_action)
 
-        toolbar.addSeparator()
+        self.toolbar.addSeparator()
 
         # Checkliste verwalten
-        self.act_manage_checklist = QAction("📋 Checkliste verwalten", self)
-        self.act_manage_checklist.triggered.connect(self._on_manage_checklist)
-        self.act_manage_checklist.setEnabled(False)
-        toolbar.addAction(self.act_manage_checklist)
+        self.toolbar_manage_checklist_action = QAction(tr("btn.manage_checklist"), self)
+        self.toolbar_manage_checklist_action.triggered.connect(self._on_manage_checklist)
+        self.toolbar_manage_checklist_action.setEnabled(False)
+        self.toolbar.addAction(self.toolbar_manage_checklist_action)
 
-        toolbar.addSeparator()
+        self.toolbar.addSeparator()
 
         # Aktualisieren
-        act_refresh = QAction("🔄 Aktualisieren", self)
-        act_refresh.triggered.connect(self._on_refresh)
-        toolbar.addAction(act_refresh)
+        self.toolbar_refresh_action = QAction("🔄 " + tr("menu.refresh"), self)
+        self.toolbar_refresh_action.triggered.connect(self._on_refresh)
+        self.toolbar.addAction(self.toolbar_refresh_action)
 
     def _setup_statusbar(self):
         """Erstellt die Statusleiste"""
         self.statusbar = QStatusBar()
         self.setStatusBar(self.statusbar)
 
-        self.lbl_status = QLabel("Bereit")
+        self.lbl_status = QLabel(tr("status.ready"))
         self.statusbar.addWidget(self.lbl_status)
 
         self.lbl_aircraft_info = QLabel("")
@@ -218,10 +242,12 @@ class MainWindow(QMainWindow):
         self.checklist_widget.set_aircraft(aircraft.id)
         self.btn_new_flight.setEnabled(True)
         self.act_new_flight.setEnabled(True)
+        self.toolbar_new_flight_action.setEnabled(True)
         self.act_manage_checklist.setEnabled(True)
+        self.toolbar_manage_checklist_action.setEnabled(True)
 
-        self.lbl_aircraft_info.setText(f"Aktuell: {aircraft.name}")
-        self.statusbar.showMessage(f"Flugzeug '{aircraft.name}' ausgewählt", 3000)
+        self.lbl_aircraft_info.setText(tr("status.current_aircraft", name=aircraft.name))
+        self.statusbar.showMessage(tr("msg.aircraft_selected", name=aircraft.name), 3000)
 
     def _on_aircraft_list_changed(self):
         """Handler für Änderungen in der Flugzeugliste"""
@@ -250,7 +276,7 @@ class MainWindow(QMainWindow):
         dialog = FlightDialog(self.repository, self.current_aircraft.id, parent=self)
         if dialog.exec() == FlightDialog.DialogCode.Accepted:
             self.statistics_widget.refresh()
-            self.statusbar.showMessage("Flug erfolgreich gespeichert", 3000)
+            self.statusbar.showMessage(tr("msg.flight_saved"), 3000)
 
     def _on_manage_checklist(self):
         """Öffnet Dialog zur Checklisten-Verwaltung"""
@@ -261,47 +287,69 @@ class MainWindow(QMainWindow):
         dialog = ChecklistDialog(self.repository, self.current_aircraft.id, parent=self)
         if dialog.exec() == ChecklistDialog.DialogCode.Accepted:
             self.checklist_widget.refresh()
-            self.statusbar.showMessage("Checkliste aktualisiert", 3000)
+            self.statusbar.showMessage(tr("msg.checklist_updated"), 3000)
 
     def _on_refresh(self):
         """Aktualisiert alle Ansichten"""
         self.aircraft_list.refresh()
         self.checklist_widget.refresh()
         self.statistics_widget.refresh()
-        self.statusbar.showMessage("Aktualisiert", 2000)
+        self.statusbar.showMessage(tr("status.refreshed"), 2000)
 
     def _on_toggle_dark_mode(self, checked: bool):
         """Wechselt zwischen Hell- und Dunkelmodus"""
+        self._dark_mode = checked
+        self._save_dark_mode(checked)
+        self._apply_dark_mode_style(checked)
+        self.act_dark_mode.setChecked(checked)
+        self.statusbar.showMessage(tr("msg.dark_mode_enabled" if checked else "msg.light_mode_enabled"), 2000)
+
+    def _apply_dark_mode_style(self, dark_mode: bool):
+        """Wendet den konfigurierten Stil an."""
         from .styles import apply_style
-        from PyQt6.QtWidgets import QApplication
-        apply_style(QApplication.instance(), checked)
-        self.statusbar.showMessage(f"{'Dunkler' if checked else 'Heller'} Modus aktiviert", 2000)
+
+        app = QApplication.instance()
+        if app is not None:
+            apply_style(app, dark_mode)
+
+    def _load_dark_mode(self) -> bool:
+        """Lädt den gespeicherten Dark-Mode-Status."""
+        settings = QSettings("FlightCheck", "FlightCheck")
+        value = settings.value("dark_mode", False)
+        if isinstance(value, str):
+            return value.lower() in {"1", "true", "yes", "on"}
+        return bool(value)
+
+    def _save_dark_mode(self, dark_mode: bool):
+        """Speichert den Dark-Mode-Status."""
+        settings = QSettings("FlightCheck", "FlightCheck")
+        settings.setValue("dark_mode", dark_mode)
 
     def _on_export_database(self):
         """Exportiert die Datenbank"""
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "Datenbank exportieren", "flightcheck_backup.db",
-            "SQLite Datenbank (*.db *.sqlite);;Alle Dateien (*)"
+            self, tr("menu.export_db"), "flightcheck_backup.db",
+            tr("file.filter.sqlite")
         )
         if file_path:
             try:
                 import shutil
                 shutil.copy2(self.repository.db_path, file_path)
-                QMessageBox.information(self, "Export", f"Datenbank erfolgreich exportiert nach:\n{file_path}")
+                QMessageBox.information(self, tr("menu.export_db"), tr("msg.export_success", path=file_path))
             except Exception as e:
-                QMessageBox.critical(self, "Fehler", f"Export fehlgeschlagen:\n{str(e)}")
+                QMessageBox.critical(self, tr("menu.export_db"), tr("msg.export_failed", error=str(e)))
 
     def _on_import_database(self):
         """Importiert eine Datenbank"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Datenbank importieren", "",
-            "SQLite Datenbank (*.db *.sqlite);;Alle Dateien (*)"
+            self, tr("menu.import_db"), "",
+            tr("file.filter.sqlite")
         )
         if file_path:
             reply = QMessageBox.warning(
                 self,
-                "Datenbank importieren",
-                "Dies überschreibt die aktuelle Datenbank. Alle aktuellen Daten gehen verloren!\n\nFortfahren?",
+                tr("menu.import_db"),
+                tr("msg.import_warning"),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No
             )
@@ -312,26 +360,54 @@ class MainWindow(QMainWindow):
                     # Repository neu initialisieren
                     self.repository._init_database()
                     self._on_refresh()
-                    QMessageBox.information(self, "Import", "Datenbank erfolgreich importiert")
+                    QMessageBox.information(self, tr("menu.import_db"), tr("msg.import_success"))
                 except Exception as e:
-                    QMessageBox.critical(self, "Fehler", f"Import fehlgeschlagen:\n{str(e)}")
+                    QMessageBox.critical(self, tr("menu.import_db"), tr("msg.import_failed", error=str(e)))
 
     def _on_about(self):
         """Zeigt About-Dialog"""
         QMessageBox.about(
             self,
-            "Über FlightCheck",
-            "<h3>FlightCheck v1.0.0</h3>"
-            "<p>RC-Pilot Checklisten und Flugprotokoll App</p>"
-            "<p>Entwickelt mit Python und PyQt6</p>"
-            "<p>Lokale SQLite-Datenbank - Keine Cloud, keine API-Keys</p>"
-            "<br>"
-            "<p><b>Funktionen:</b></p>"
-            "<ul>"
-            "<li>Flugzeugprofile verwalten</li>"
-            "<li>Individuelle Checklisten pro Flugzeug</li>"
-            "<li>Pflichtpunkte für sichere Flüge</li>"
-            "<li>Flugprotokolle mit Zeit, Ort, Wetter, Akku</li>"
-            "<li>Statistiken und Übersichten</li>"
-            "</ul>"
+            tr("menu.about"),
+            tr("about.html")
         )
+
+    def _update_language_menu_checked(self):
+        """Setzt die Sprache-Menü-Markierung entsprechend der aktuellen Sprache"""
+        try:
+            lang = get_language()
+            self.lang_de.setChecked(lang == "de")
+            self.lang_en.setChecked(lang == "en")
+        except Exception:
+            pass
+
+    def _retranslate_ui(self):
+        """Aktualisiert UI-Texte bei Sprachwechsel"""
+        try:
+            self.setWindowTitle(tr("app.title"))
+            self.btn_new_flight.setText(tr("btn.new_flight"))
+            self.act_new_flight.setText(tr("menu.new_flight"))
+            self.act_new_aircraft.setText(tr("menu.new_aircraft"))
+            self.act_export.setText(tr("menu.export_db"))
+            self.act_import.setText(tr("menu.import_db"))
+            self.act_exit.setText(tr("menu.exit"))
+            self.act_manage_checklist.setText(tr("menu.manage_checklist"))
+            self.act_refresh.setText(tr("menu.refresh"))
+            self.act_dark_mode.setText(tr("menu.dark_mode"))
+            self.act_about.setText(tr("menu.about"))
+            self.toolbar_new_aircraft_action.setText("➕ " + tr("menu.new_aircraft"))
+            self.toolbar_new_flight_action.setText(tr("btn.new_flight"))
+            self.toolbar_manage_checklist_action.setText(tr("btn.manage_checklist"))
+            self.toolbar_refresh_action.setText("🔄 " + tr("menu.refresh"))
+            self.file_menu.setTitle(tr("menu.file"))
+            self.edit_menu.setTitle(tr("menu.edit"))
+            self.view_menu.setTitle(tr("menu.view"))
+            self.help_menu.setTitle(tr("menu.help"))
+            self.lang_menu.setTitle(tr("menu.language"))
+            self.lang_de.setText(tr("lang.de"))
+            self.lang_en.setText(tr("lang.en"))
+            self.toolbar.setWindowTitle(tr("toolbar.main"))
+            self.lbl_status.setText(tr("status.ready"))
+            self._update_language_menu_checked()
+        except Exception:
+            pass

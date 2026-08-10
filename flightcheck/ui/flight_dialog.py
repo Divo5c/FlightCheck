@@ -11,6 +11,7 @@ from ..database.models import Flight, ChecklistItem, ChecklistResult
 from ..database.repository import DatabaseRepository
 from ..logic.checklist_validator import ChecklistValidator
 from datetime import datetime, date
+from flightcheck.i18n import tr, register_observer, unregister_observer
 
 
 class FlightDialog(QDialog):
@@ -27,11 +28,12 @@ class FlightDialog(QDialog):
         self.checklist_items: list[ChecklistItem] = []
         self.checklist_checkboxes: dict[int, QCheckBox] = {}
 
-        self.setWindowTitle("Flug bearbeiten" if self.is_edit_mode else "Neuer Flug")
         self.setMinimumSize(700, 600)
         self.setModal(True)
 
         self._setup_ui()
+        register_observer(self._retranslate_ui)
+        self._retranslate_ui()
         self._load_checklist()
         if self.is_edit_mode:
             self._load_flight_data()
@@ -58,6 +60,23 @@ class FlightDialog(QDialog):
         self.button_box.rejected.connect(self.reject)
         layout.addWidget(self.button_box)
 
+    def _populate_weather_options(self):
+        current_text = self.edit_weather.currentText()
+        self.edit_weather.blockSignals(True)
+        self.edit_weather.clear()
+        self.edit_weather.addItems([
+            tr("option.weather.sunny"), tr("option.weather.partly_cloudy"), tr("option.weather.cloudy"),
+            tr("option.weather.light_rain"), tr("option.weather.windy"), tr("option.weather.strong_windy"),
+            tr("option.weather.foggy"), tr("option.weather.other")
+        ])
+        if current_text:
+            idx = self.edit_weather.findText(current_text)
+            if idx >= 0:
+                self.edit_weather.setCurrentIndex(idx)
+            else:
+                self.edit_weather.setCurrentText(current_text)
+        self.edit_weather.blockSignals(False)
+
         # Button-Status aktualisieren
         self._update_start_button()
 
@@ -69,7 +88,7 @@ class FlightDialog(QDialog):
 
         # Header
         header_layout = QHBoxLayout()
-        title = QLabel("Pre-Flight Checkliste")
+        title = QLabel(tr("title.preflight"))
         title.setObjectName("titleLabel")
         header_layout.addWidget(title)
         header_layout.addStretch()
@@ -95,13 +114,13 @@ class FlightDialog(QDialog):
         layout.addWidget(scroll)
 
         # Button zum Starten
-        self.btn_start_flight = QPushButton("✈ Flug starten")
+        self.btn_start_flight = QPushButton(tr("btn.start_flight"))
         self.btn_start_flight.setMinimumHeight(48)
         self.btn_start_flight.setStyleSheet("font-size: 16px; font-weight: 600;")
         self.btn_start_flight.clicked.connect(self._on_start_flight)
         layout.addWidget(self.btn_start_flight)
 
-        self.tabs.addTab(tab, "✓ Pre-Flight")
+        self.tabs.addTab(tab, tr("tab.preflight"))
 
     def _create_flight_data_tab(self):
         """Erstellt den Flugdaten-Tab"""
@@ -120,7 +139,7 @@ class FlightDialog(QDialog):
         self.edit_date.setCalendarPopup(True)
         self.edit_date.setDate(QDate.currentDate())
         self.edit_date.setDisplayFormat("dd.MM.yyyy")
-        form_layout.addRow("Datum *:", self.edit_date)
+        form_layout.addRow(tr("label.date_required"), self.edit_date)
 
         # Flugzeit
         time_layout = QHBoxLayout()
@@ -145,43 +164,40 @@ class FlightDialog(QDialog):
         time_layout.addWidget(self.edit_seconds)
 
         time_layout.addStretch()
-        form_layout.addRow("Flugzeit *:", time_layout)
+        form_layout.addRow(tr("label.flight_time_required"), time_layout)
 
         # Ort
         self.edit_location = QLineEdit()
-        self.edit_location.setPlaceholderText("z.B. Flugplatz Musterstadt, Eigenes Grundstück")
-        form_layout.addRow("Ort:", self.edit_location)
+        self.edit_location.setPlaceholderText(tr("ph.location_example"))
+        form_layout.addRow(tr("label.location"), self.edit_location)
 
         # Wetter
         self.edit_weather = QComboBox()
         self.edit_weather.setEditable(True)
-        self.edit_weather.addItems([
-            "Sonnig", "Teilweise bewölkt", "Bewölkt", "Leichter Regen",
-            "Windig", "Stark windig", "Neblig", "Sonstiges"
-        ])
-        self.edit_weather.setPlaceholderText("Wetter auswählen oder eingeben")
-        form_layout.addRow("Wetter:", self.edit_weather)
+        self._populate_weather_options()
+        self.edit_weather.setPlaceholderText(tr("ph.weather"))
+        form_layout.addRow(tr("label.weather"), self.edit_weather)
 
         # Verwendeter Akku
         self.edit_battery = QLineEdit()
-        self.edit_battery.setPlaceholderText("z.B. LiPo 4S 1500mAh #1")
-        form_layout.addRow("Akku:", self.edit_battery)
+        self.edit_battery.setPlaceholderText(tr("ph.battery_example"))
+        form_layout.addRow(tr("label.battery"), self.edit_battery)
 
         # Notizen
         self.edit_notes = QTextEdit()
         self.edit_notes.setMaximumHeight(120)
-        self.edit_notes.setPlaceholderText("Notizen zum Flug...")
-        form_layout.addRow("Notizen:", self.edit_notes)
+        self.edit_notes.setPlaceholderText(tr("ph.notes"))
+        form_layout.addRow(tr("label.notes"), self.edit_notes)
 
         layout.addLayout(form_layout)
 
         # Hinweis
-        hint = QLabel("* Pflichtfeld")
+        hint = QLabel(tr("hint.required"))
         hint.setObjectName("subtitleLabel")
         layout.addWidget(hint)
 
         layout.addStretch()
-        self.tabs.addTab(tab, "📋 Flugdaten")
+        self.tabs.addTab(tab, tr("tab.flight_data"))
 
         # Tab 2 initial deaktivieren bis Checkliste erfüllt
         self.tabs.setTabEnabled(1, False)
@@ -199,12 +215,12 @@ class FlightDialog(QDialog):
         self.checklist_checkboxes.clear()
 
         if not self.checklist_items:
-            label = QLabel("Keine Checklistenpunkte definiert.\nKlicken Sie im Hauptfenster auf 'Checkliste verwalten'.")
+            label = QLabel(tr("msg.no_checklist_defined"))
             label.setObjectName("subtitleLabel")
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             label.setWordWrap(True)
             self.checklist_layout.addWidget(label)
-            self.lbl_checklist_info.setText("⚠ Keine Checkliste definiert - Flug kann ohne Prüfung gestartet werden")
+            self.lbl_checklist_info.setText(tr("msg.no_checklist_info"))
             return
 
         # Checklistenpunkte nach Kategorie gruppieren
@@ -217,8 +233,7 @@ class FlightDialog(QDialog):
 
         mandatory_count = sum(1 for item in self.checklist_items if item.is_mandatory)
         self.lbl_checklist_info.setText(
-            f"{len(self.checklist_items)} Checklistenpunkte ({mandatory_count} Pflichtpunkte) - "
-            "Alle Pflichtpunkte müssen abgehakt sein, um den Flug zu starten."
+            tr("msg.checklist_summary", count=len(self.checklist_items), mandatory_count=mandatory_count)
         )
 
         # Kategorien anzeigen
@@ -268,7 +283,7 @@ class FlightDialog(QDialog):
         meta_layout.addWidget(cat_label)
 
         if item.is_mandatory:
-            mandatory_label = QLabel("⚠ PFLICHT")
+            mandatory_label = QLabel(tr("label.mandatory_marker"))
             mandatory_label.setStyleSheet("color: #f44336; font-weight: 600; font-size: 11px;")
             meta_layout.addWidget(mandatory_label)
 
@@ -302,7 +317,7 @@ class FlightDialog(QDialog):
         all_mandatory_checked = self._are_all_mandatory_checked()
 
         if all_mandatory_checked:
-            self.btn_start_flight.setText("✈ Flug starten")
+            self.btn_start_flight.setText(tr("btn.start_flight"))
             self.btn_start_flight.setEnabled(True)
             self.btn_start_flight.setStyleSheet("""
                 QPushButton {
@@ -320,7 +335,7 @@ class FlightDialog(QDialog):
             self.tabs.setTabEnabled(1, True)
         else:
             missing = self._get_missing_mandatory_count()
-            self.btn_start_flight.setText(f"⛔ {missing} Pflichtpunkt{'e' if missing != 1 else ''} fehlen")
+            self.btn_start_flight.setText(tr("msg.missing_mandatory", count=missing))
             self.btn_start_flight.setEnabled(False)
             self.btn_start_flight.setStyleSheet("""
                 QPushButton {
@@ -392,7 +407,7 @@ class FlightDialog(QDialog):
         """Validiert und speichert den Flug"""
         # Validierung
         if not self.edit_date.date().isValid():
-            QMessageBox.warning(self, "Fehler", "Bitte geben Sie ein gültiges Datum ein.")
+            QMessageBox.warning(self, tr("title.error"), tr("msg.invalid_date"))
             self.tabs.setCurrentIndex(1)
             self.edit_date.setFocus()
             return
@@ -402,7 +417,7 @@ class FlightDialog(QDialog):
                        self.edit_seconds.value())
 
         if flight_time <= 0:
-            QMessageBox.warning(self, "Fehler", "Bitte geben Sie eine Flugzeit > 0 ein.")
+            QMessageBox.warning(self, tr("title.error"), tr("msg.invalid_time"))
             self.tabs.setCurrentIndex(1)
             self.edit_hours.setFocus()
             return
@@ -413,8 +428,8 @@ class FlightDialog(QDialog):
                 missing = self._get_missing_mandatory_titles()
                 QMessageBox.warning(
                     self,
-                    "Checkliste unvollständig",
-                    "Folgende Pflichtpunkte sind nicht abgehakt:\n\n" + "\n".join(f"• {m}" for m in missing)
+                    tr("title.checklist_incomplete") if tr("title.checklist_incomplete") else tr("title.checklist_manage"),
+                    tr("msg.checklist_incomplete") + "\n\n" + "\n".join(f"• {m}" for m in missing)
                 )
                 self.tabs.setCurrentIndex(0)
                 return
@@ -467,3 +482,62 @@ class FlightDialog(QDialog):
     def get_flight(self) -> Flight | None:
         """Gibt das erstellte/bearbeitete Flugprotokoll zurück"""
         return self.flight
+
+    def _retranslate_ui(self):
+        # window title
+        try:
+            self.setWindowTitle(tr("title.flight_dialog_edit") if self.is_edit_mode else tr("title.flight_dialog_new"))
+        except Exception:
+            pass
+        # tabs
+        try:
+            self.tabs.setTabText(0, tr("tab.preflight"))
+            self.tabs.setTabText(1, tr("tab.flight_data"))
+        except Exception:
+            pass
+        # header/title labels
+        for w in self.findChildren(QLabel):
+            if w.objectName() == "titleLabel":
+                w.setText(tr("title.preflight"))
+            if w.objectName() == "subtitleLabel":
+                # keep subtitle usage for multiple labels
+                w.setText(tr("hint.required"))
+        # form labels and placeholders
+        try:
+            self.edit_date.setDisplayFormat(tr("fmt.date_format"))
+            self._populate_weather_options()
+            self.edit_location.setPlaceholderText(tr("ph.location_example"))
+            self.edit_battery.setPlaceholderText(tr("ph.battery_example"))
+            self.edit_notes.setPlaceholderText(tr("ph.notes"))
+        except Exception:
+            pass
+        # buttons
+        try:
+            ok = self.button_box.button(QDialogButtonBox.StandardButton.Ok)
+            cancel = self.button_box.button(QDialogButtonBox.StandardButton.Cancel)
+            if ok:
+                ok.setText(tr("btn.ok"))
+            if cancel:
+                cancel.setText(tr("btn.cancel"))
+        except Exception:
+            pass
+        # checklist-related text
+        try:
+            if self.checklist_items:
+                mandatory_count = sum(1 for item in self.checklist_items if item.is_mandatory)
+                self.lbl_checklist_info.setText(
+                    tr("msg.checklist_summary", count=len(self.checklist_items), mandatory_count=mandatory_count)
+                )
+            else:
+                self.lbl_checklist_info.setText(tr("msg.no_checklist_info"))
+            self.btn_start_flight.setText(tr("btn.start_flight"))
+            self._update_start_button()
+        except Exception:
+            pass
+
+    def closeEvent(self, event):
+        try:
+            unregister_observer(self._retranslate_ui)
+        except Exception:
+            pass
+        super().closeEvent(event)

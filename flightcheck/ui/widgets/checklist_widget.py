@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (
 )
 from ...database.models import ChecklistItem
 from ...database.repository import DatabaseRepository
+from flightcheck.i18n import tr, register_observer, unregister_observer
 
 
 class ChecklistWidget(QWidget):
@@ -18,6 +19,8 @@ class ChecklistWidget(QWidget):
         self.repository = repository
         self.current_aircraft_id = None
         self._setup_ui()
+        register_observer(self._retranslate_ui)
+        self._retranslate_ui()
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -26,14 +29,14 @@ class ChecklistWidget(QWidget):
 
         # Header
         header_layout = QHBoxLayout()
-        self.title_label = QLabel("Checkliste")
+        self.title_label = QLabel(tr("title.checklist"))
         self.title_label.setObjectName("titleLabel")
         header_layout.addWidget(self.title_label)
         header_layout.addStretch()
         layout.addLayout(header_layout)
 
         # Info Label
-        self.info_label = QLabel("Wählen Sie ein Flugzeug aus")
+        self.info_label = QLabel(tr("msg.select_aircraft"))
         self.info_label.setObjectName("subtitleLabel")
         layout.addWidget(self.info_label)
 
@@ -46,7 +49,7 @@ class ChecklistWidget(QWidget):
         button_layout = QHBoxLayout()
         button_layout.setSpacing(8)
 
-        self.btn_manage = QPushButton("Checkliste verwalten")
+        self.btn_manage = QPushButton(tr("btn.manage_checklist"))
         self.btn_manage.setObjectName("secondaryButton")
         self.btn_manage.clicked.connect(self._on_manage_checklist)
         self.btn_manage.setEnabled(False)
@@ -58,11 +61,11 @@ class ChecklistWidget(QWidget):
         """Setzt das aktuelle Flugzeug und lädt die Checkliste"""
         self.current_aircraft_id = aircraft_id
         if aircraft_id:
-            self.info_label.setText("Checkliste für ausgewähltes Flugzeug")
+            self.info_label.setText(tr("msg.checklist_for_selected"))
             self.btn_manage.setEnabled(True)
             self._load_checklist()
         else:
-            self.info_label.setText("Wählen Sie ein Flugzeug aus")
+            self.info_label.setText(tr("msg.select_aircraft"))
             self.btn_manage.setEnabled(False)
             self.list_widget.clear()
 
@@ -75,7 +78,7 @@ class ChecklistWidget(QWidget):
         items = self.repository.get_checklist_items(self.current_aircraft_id)
 
         if not items:
-            item = QListWidgetItem("Keine Checklistenpunkte definiert. Klicken Sie auf 'Checkliste verwalten'.")
+            item = QListWidgetItem(tr("msg.no_checklist_defined"))
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
             self.list_widget.addItem(item)
             return
@@ -124,7 +127,7 @@ class ChecklistWidget(QWidget):
         meta_layout.addWidget(cat_label)
 
         if item.is_mandatory:
-            mandatory_label = QLabel("⚠ PFLICHT")
+            mandatory_label = QLabel(tr("label.mandatory_marker"))
             mandatory_label.setStyleSheet("color: #f44336; font-weight: 600; font-size: 11px;")
             meta_layout.addWidget(mandatory_label)
 
@@ -209,3 +212,21 @@ class ChecklistWidget(QWidget):
     def refresh(self):
         """Aktualisiert die Checkliste"""
         self._load_checklist()
+
+    def _retranslate_ui(self):
+        try:
+            self.title_label.setText(tr("title.checklist"))
+            self.btn_manage.setText(tr("btn.manage_checklist"))
+            if self.current_aircraft_id:
+                self.info_label.setText(tr("msg.checklist_for_selected"))
+            else:
+                self.info_label.setText(tr("msg.select_aircraft"))
+        except Exception:
+            pass
+
+    def closeEvent(self, event):
+        try:
+            unregister_observer(self._retranslate_ui)
+        except Exception:
+            pass
+        super().closeEvent(event)

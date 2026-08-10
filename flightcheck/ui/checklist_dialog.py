@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 )
 from ..database.models import ChecklistItem
 from ..database.repository import DatabaseRepository
+from flightcheck.i18n import tr, register_observer, unregister_observer
 
 
 class ChecklistItemDialog(QDialog):
@@ -21,11 +22,12 @@ class ChecklistItemDialog(QDialog):
         self.item = item
         self.is_edit_mode = item is not None
 
-        self.setWindowTitle("Checklistenpunkt bearbeiten" if self.is_edit_mode else "Neuer Checklistenpunkt")
         self.setMinimumWidth(450)
         self.setModal(True)
 
         self._setup_ui()
+        register_observer(self._retranslate_ui)
+        self._retranslate_ui()
         if self.is_edit_mode:
             self._load_item_data()
 
@@ -41,36 +43,36 @@ class ChecklistItemDialog(QDialog):
 
         # Titel (Pflichtfeld)
         self.edit_title = QLineEdit()
-        self.edit_title.setPlaceholderText("z.B. Propeller prüfen, Akku laden, etc.")
-        form_layout.addRow("Titel *:", self.edit_title)
+        self.edit_title.setPlaceholderText(tr("ph.checklist_title"))
+        form_layout.addRow(tr("label.name"), self.edit_title)  # reuse label.name for 'Name' like field
 
         # Beschreibung
         self.edit_description = QTextEdit()
         self.edit_description.setMaximumHeight(80)
-        self.edit_description.setPlaceholderText("Optionale Beschreibung...")
-        form_layout.addRow("Beschreibung:", self.edit_description)
+        self.edit_description.setPlaceholderText(tr("ph.checklist_description"))
+        form_layout.addRow(tr("label.notes_short"), self.edit_description)
 
         # Kategorie
         self.edit_category = QComboBox()
         self.edit_category.setEditable(True)
-        self.edit_category.addItems(["Pre-Flight", "Post-Flight", "Wartung", "Sonstiges"])
-        self.edit_category.setCurrentText("Pre-Flight")
-        form_layout.addRow("Kategorie:", self.edit_category)
+        self._populate_category_options()
+        self.edit_category.setCurrentText(tr("option.category.preflight"))
+        form_layout.addRow(tr("label.type"), self.edit_category)
 
         # Pflichtpunkt
-        self.chk_mandatory = QCheckBox("Pflichtpunkt (muss vor Flug abgehakt sein)")
+        self.chk_mandatory = QCheckBox(tr("label.mandatory_item"))
         form_layout.addRow("", self.chk_mandatory)
 
         # Sortierreihenfolge
         self.edit_sort_order = QSpinBox()
         self.edit_sort_order.setRange(0, 1000)
         self.edit_sort_order.setValue(0)
-        form_layout.addRow("Reihenfolge:", self.edit_sort_order)
+        form_layout.addRow(tr("label.order"), self.edit_sort_order)
 
         layout.addLayout(form_layout)
 
         # Hinweis
-        hint = QLabel("* Pflichtfeld")
+        hint = QLabel(tr("hint.required"))
         hint.setObjectName("subtitleLabel")
         layout.addWidget(hint)
 
@@ -81,6 +83,24 @@ class ChecklistItemDialog(QDialog):
         self.button_box.accepted.connect(self._on_accept)
         self.button_box.rejected.connect(self.reject)
         layout.addWidget(self.button_box)
+
+    def _populate_category_options(self):
+        current_text = self.edit_category.currentText()
+        self.edit_category.blockSignals(True)
+        self.edit_category.clear()
+        self.edit_category.addItems([
+            tr("option.category.preflight"),
+            tr("option.category.postflight"),
+            tr("option.category.maintenance"),
+            tr("option.category.other")
+        ])
+        if current_text:
+            idx = self.edit_category.findText(current_text)
+            if idx >= 0:
+                self.edit_category.setCurrentIndex(idx)
+            else:
+                self.edit_category.setCurrentText(current_text)
+        self.edit_category.blockSignals(False)
 
     def _load_item_data(self):
         """Lädt Checklistenpunkt-Daten in das Formular"""
@@ -98,7 +118,7 @@ class ChecklistItemDialog(QDialog):
         title = self.edit_title.text().strip()
 
         if not title:
-            QMessageBox.warning(self, "Fehler", "Bitte geben Sie einen Titel ein.")
+            QMessageBox.warning(self, tr("title.error"), tr("msg.title_required"))
             self.edit_title.setFocus()
             return
 
@@ -117,6 +137,23 @@ class ChecklistItemDialog(QDialog):
         """Gibt den erstellten/bearbeiteten Checklistenpunkt zurück"""
         return self.item
 
+    def _retranslate_ui(self):
+        self.setWindowTitle(tr("title.checklist_item_edit") if self.is_edit_mode else tr("title.checklist_item_new"))
+        self.edit_title.setPlaceholderText(tr("ph.checklist_title"))
+        self.edit_description.setPlaceholderText(tr("ph.checklist_description"))
+        self._populate_category_options()
+        self.chk_mandatory.setText(tr("label.mandatory_item"))
+        self.edit_sort_order.setPrefix("")
+        self._update_button_box_texts()
+
+    def _update_button_box_texts(self):
+        ok_button = self.button_box.button(QDialogButtonBox.StandardButton.Ok)
+        cancel_button = self.button_box.button(QDialogButtonBox.StandardButton.Cancel)
+        if ok_button:
+            ok_button.setText(tr("btn.ok"))
+        if cancel_button:
+            cancel_button.setText(tr("btn.cancel"))
+
 
 class ChecklistDialog(QDialog):
     """Dialog zur Verwaltung der Checkliste für ein Flugzeug"""
@@ -127,11 +164,12 @@ class ChecklistDialog(QDialog):
         self.aircraft_id = aircraft_id
         self.items: list[ChecklistItem] = []
 
-        self.setWindowTitle("Checkliste verwalten")
         self.setMinimumSize(600, 500)
         self.setModal(True)
 
         self._setup_ui()
+        register_observer(self._retranslate_ui)
+        self._retranslate_ui()
         self._load_items()
 
     def _setup_ui(self):
@@ -140,7 +178,7 @@ class ChecklistDialog(QDialog):
 
         # Header
         header_layout = QHBoxLayout()
-        title = QLabel("Checklisten-Verwaltung")
+        title = QLabel(tr("title.checklist_manage"))
         title.setObjectName("titleLabel")
         header_layout.addWidget(title)
         header_layout.addStretch()
@@ -158,17 +196,17 @@ class ChecklistDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.setSpacing(8)
 
-        self.btn_new = QPushButton("Neu")
+        self.btn_new = QPushButton(tr("btn.new"))
         self.btn_new.clicked.connect(self._on_new_item)
         button_layout.addWidget(self.btn_new)
 
-        self.btn_edit = QPushButton("Bearbeiten")
+        self.btn_edit = QPushButton(tr("btn.edit"))
         self.btn_edit.setObjectName("secondaryButton")
         self.btn_edit.clicked.connect(self._on_edit_item)
         self.btn_edit.setEnabled(False)
         button_layout.addWidget(self.btn_edit)
 
-        self.btn_delete = QPushButton("Löschen")
+        self.btn_delete = QPushButton(tr("btn.delete"))
         self.btn_delete.setObjectName("dangerButton")
         self.btn_delete.clicked.connect(self._on_delete_item)
         self.btn_delete.setEnabled(False)
@@ -209,7 +247,11 @@ class ChecklistDialog(QDialog):
                 text += f" - {item.description[:50]}..."
 
             list_item.setText(text)
-            list_item.setToolTip(f"Pflicht: {'Ja' if item.is_mandatory else 'Nein'}\nKategorie: {item.category}\nReihenfolge: {item.sort_order}")
+            list_item.setToolTip(
+                f"{tr('list.tooltip.required' if item.is_mandatory else 'list.tooltip.optional')}\n"
+                f"{tr('list.tooltip.category', category=item.category)}\n"
+                f"{tr('list.tooltip.order', order=item.sort_order)}"
+            )
             self.list_widget.addItem(list_item)
 
     def _on_selection_changed(self, current, previous):
@@ -251,8 +293,8 @@ class ChecklistDialog(QDialog):
 
         reply = QMessageBox.question(
             self,
-            "Checklistenpunkt löschen",
-            f"Möchten Sie den Checklistenpunkt '{item.title}' wirklich löschen?",
+            tr("title.checklist_manage"),
+            tr("msg.delete_checklist_item_confirm", name=item.title),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
@@ -277,3 +319,32 @@ class ChecklistDialog(QDialog):
     def _on_accept(self):
         """Speichert Änderungen und schließt Dialog"""
         self.accept()
+
+    def _retranslate_ui(self):
+        self.setWindowTitle(tr("title.checklist_manage"))
+        # update header title
+        for w in self.findChildren(QLabel):
+            if w.objectName() == "titleLabel":
+                w.setText(tr("title.checklist_manage"))
+            if w.objectName() == "subtitleLabel":
+                w.setText(tr("hint.required"))
+        self.btn_new.setText(tr("btn.new"))
+        self.btn_edit.setText(tr("btn.edit"))
+        self.btn_delete.setText(tr("btn.delete"))
+        self._update_button_box_texts()
+        self._refresh_list()
+
+    def _update_button_box_texts(self):
+        ok_button = self.button_box.button(QDialogButtonBox.StandardButton.Ok)
+        cancel_button = self.button_box.button(QDialogButtonBox.StandardButton.Cancel)
+        if ok_button:
+            ok_button.setText(tr("btn.ok"))
+        if cancel_button:
+            cancel_button.setText(tr("btn.cancel"))
+
+    def closeEvent(self, event):
+        try:
+            unregister_observer(self._retranslate_ui)
+        except Exception:
+            pass
+        super().closeEvent(event)

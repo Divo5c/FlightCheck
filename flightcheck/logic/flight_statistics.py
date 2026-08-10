@@ -10,17 +10,21 @@ class FlightStatistics:
     def __init__(self, repository: DatabaseRepository):
         self.repository = repository
 
-    def get_total_flights(self) -> int:
-        """Gesamtanzahl aller Flüge"""
-        return self.repository.get_total_flights()
+    def get_total_flights(self, aircraft_id: int | None = None) -> int:
+        """Gesamtanzahl aller Flüge oder nur für ein Flugzeug"""
+        if aircraft_id is None:
+            return self.repository.get_total_flights()
+        return self.repository.get_flight_count_by_aircraft(aircraft_id)
 
-    def get_total_flight_time(self) -> int:
-        """Gesamte Flugzeit in Sekunden"""
-        return self.repository.get_total_flight_time()
+    def get_total_flight_time(self, aircraft_id: int | None = None) -> int:
+        """Gesamte Flugzeit in Sekunden, global oder für ein Flugzeug"""
+        if aircraft_id is None:
+            return self.repository.get_total_flight_time()
+        return self.repository.get_flight_time_by_aircraft(aircraft_id)
 
-    def get_total_flight_time_formatted(self) -> str:
+    def get_total_flight_time_formatted(self, aircraft_id: int | None = None) -> str:
         """Gesamte Flugzeit formatiert als HH:MM:SS"""
-        total_seconds = self.get_total_flight_time()
+        total_seconds = self.get_total_flight_time(aircraft_id)
         return self._format_seconds(total_seconds)
 
     def get_flights_by_aircraft(self, aircraft_id: int) -> List[Flight]:
@@ -58,16 +62,22 @@ class FlightStatistics:
         """Neueste Flüge"""
         return self.repository.get_recent_flights(limit)
 
-    def get_average_flight_time(self) -> int:
+    def get_average_flight_time(self, aircraft_id: int | None = None) -> int:
         """Durchschnittliche Flugzeit in Sekunden"""
-        total_flights = self.get_total_flights()
+        total_flights = self.get_total_flights(aircraft_id)
         if total_flights == 0:
             return 0
-        return self.get_total_flight_time() // total_flights
+        return self.get_total_flight_time(aircraft_id) // total_flights
 
-    def get_average_flight_time_formatted(self) -> str:
+    def get_average_flight_time_formatted(self, aircraft_id: int | None = None) -> str:
         """Durchschnittliche Flugzeit formatiert"""
-        return self._format_seconds(self.get_average_flight_time())
+        return self._format_seconds(self.get_average_flight_time(aircraft_id))
+
+    def get_recent_flights(self, limit: int = 10, aircraft_id: int | None = None) -> List[Flight]:
+        """Neueste Flüge global oder für ein bestimmtes Flugzeug"""
+        if aircraft_id is None:
+            return self.repository.get_recent_flights(limit)
+        return self.repository.get_flights_by_aircraft(aircraft_id)[:limit]
 
     def get_flight_time_by_month(self, year: int) -> Dict[int, int]:
         """Flugzeit pro Monat für ein Jahr (Monat -> Sekunden)"""

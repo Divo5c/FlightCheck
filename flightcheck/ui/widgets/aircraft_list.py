@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (
 )
 from ...database.models import Aircraft
 from ...database.repository import DatabaseRepository
+from flightcheck.i18n import tr, register_observer, unregister_observer
 
 
 class AircraftListWidget(QWidget):
@@ -18,6 +19,8 @@ class AircraftListWidget(QWidget):
         super().__init__(parent)
         self.repository = repository
         self._setup_ui()
+        register_observer(self._retranslate_ui)
+        self._retranslate_ui()
         self._load_aircraft()
 
     def _setup_ui(self):
@@ -27,7 +30,7 @@ class AircraftListWidget(QWidget):
 
         # Header
         header_layout = QHBoxLayout()
-        title = QLabel("Flugzeuge")
+        title = QLabel(tr("title.aircrafts"))
         title.setObjectName("titleLabel")
         header_layout.addWidget(title)
         header_layout.addStretch()
@@ -44,17 +47,17 @@ class AircraftListWidget(QWidget):
         button_layout = QHBoxLayout()
         button_layout.setSpacing(8)
 
-        self.btn_new = QPushButton("Neu")
+        self.btn_new = QPushButton(tr("btn.new"))
         self.btn_new.clicked.connect(self._on_new_aircraft)
         button_layout.addWidget(self.btn_new)
 
-        self.btn_edit = QPushButton("Bearbeiten")
+        self.btn_edit = QPushButton(tr("btn.edit"))
         self.btn_edit.setObjectName("secondaryButton")
         self.btn_edit.clicked.connect(self._on_edit_aircraft)
         self.btn_edit.setEnabled(False)
         button_layout.addWidget(self.btn_edit)
 
-        self.btn_delete = QPushButton("Löschen")
+        self.btn_delete = QPushButton(tr("btn.delete"))
         self.btn_delete.setObjectName("dangerButton")
         self.btn_delete.clicked.connect(self._on_delete_aircraft)
         self.btn_delete.setEnabled(False)
@@ -73,12 +76,12 @@ class AircraftListWidget(QWidget):
             # Tooltip mit Details
             details = []
             if aircraft.type:
-                details.append(f"Typ: {aircraft.type}")
+                details.append(f"{tr('label.type')} {aircraft.type}")
             if aircraft.weight:
-                details.append(f"Gewicht: {aircraft.weight:.0f}g")
+                details.append(f"{tr('label.weight')} {aircraft.weight:.0f}g")
             if aircraft.battery_type:
-                details.append(f"Akku: {aircraft.battery_type}")
-            item.setToolTip("\n".join(details) if details else "Keine Details")
+                details.append(f"{tr('label.battery')} {aircraft.battery_type}")
+            item.setToolTip("\n".join(details) if details else tr('msg.no_details'))
             self.list_widget.addItem(item)
 
         # Ersten Eintrag auswählen
@@ -126,9 +129,8 @@ class AircraftListWidget(QWidget):
 
         reply = QMessageBox.question(
             self,
-            "Flugzeug löschen",
-            f"Möchten Sie das Flugzeug '{aircraft.name}' wirklich löschen?\n\n"
-            "Alle zugehörigen Checklisten und Flugprotokolle werden ebenfalls gelöscht!",
+            tr("title.delete_aircraft") if tr("title.delete_aircraft") else tr("menu.new_aircraft"),
+            tr("msg.delete_aircraft_confirm", name=aircraft.name),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
@@ -158,3 +160,26 @@ class AircraftListWidget(QWidget):
                 if ac.id == current_aircraft.id:
                     self.list_widget.setCurrentItem(item)
                     break
+
+    def _retranslate_ui(self):
+        try:
+            # header
+            for w in self.findChildren(QLabel):
+                if w.objectName() == "titleLabel":
+                    w.setText(tr("title.aircrafts"))
+            # buttons
+            try:
+                self.btn_new.setText(tr("btn.new"))
+                self.btn_edit.setText(tr("btn.edit"))
+                self.btn_delete.setText(tr("btn.delete"))
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def closeEvent(self, event):
+        try:
+            unregister_observer(self._retranslate_ui)
+        except Exception:
+            pass
+        super().closeEvent(event)

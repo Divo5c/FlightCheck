@@ -155,6 +155,34 @@ class TestFlightStatistics:
         # Neueste zuerst
         assert recent[0].flight_date >= recent[1].flight_date
 
+    def test_total_and_average_for_specific_aircraft(self, temp_db, multiple_aircraft_with_flights):
+        """Statistiken dürfen für ein spezifisches Flugzeug gefiltert werden"""
+        ac1, ac2 = multiple_aircraft_with_flights
+        stats = FlightStatistics(temp_db)
+
+        assert stats.get_total_flights(ac1.id) == 3
+        assert stats.get_total_flight_time(ac1.id) == 3600
+        assert stats.get_average_flight_time(ac1.id) == 1200
+        assert stats.get_average_flight_time_formatted(ac1.id) == "00:20:00"
+
+        assert stats.get_total_flights(ac2.id) == 2
+        assert stats.get_total_flight_time(ac2.id) == 3600
+        assert stats.get_average_flight_time(ac2.id) == 1800
+        assert stats.get_average_flight_time_formatted(ac2.id) == "00:30:00"
+
+    def test_get_recent_flights_filtered_by_aircraft(self, temp_db, multiple_aircraft_with_flights):
+        """get_recent_flights filtert nach dem ausgewählten Flugzeug"""
+        ac1, ac2 = multiple_aircraft_with_flights
+        stats = FlightStatistics(temp_db)
+
+        recent_ac1 = stats.get_recent_flights(10, ac1.id)
+        assert len(recent_ac1) == 3
+        assert all(f.aircraft_id == ac1.id for f in recent_ac1)
+
+        recent_ac2 = stats.get_recent_flights(10, ac2.id)
+        assert len(recent_ac2) == 2
+        assert all(f.aircraft_id == ac2.id for f in recent_ac2)
+
     def test_format_seconds(self):
         """_format_seconds formatiert korrekt"""
         stats = FlightStatistics(None)  # Repository nicht nötig für statische Methode
